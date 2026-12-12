@@ -1,0 +1,1150 @@
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>CUTZOO: Vânătoarea Vârcolacului</title>
+    <style>
+      :root{
+        --bg:#050505;
+        --panel:#0d0a08;
+        --orange:#ff7a00;
+        --orange-soft:#ffa028;
+        --gold:#ffd23f;
+        --blood:#e33e2b;
+        --magic:#39c2ff;
+        --ink:#f5ead9;
+        --muted:#b8a88f;
+        --line:#3a2413;
+      }
+      *{ box-sizing:border-box; }
+      html,body{ background:var(--bg); }
+      body{
+        margin:0;
+        font-family:"Courier New", Courier, monospace;
+        color:var(--ink);
+        padding:10px 10px max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        background:
+          radial-gradient(900px 420px at 85% -80px, rgba(255,122,0,.14), transparent 60%),
+          radial-gradient(700px 380px at 8% 110%, rgba(255,122,0,.08), transparent 60%),
+          #050505;
+        min-height:100vh;
+      }
+      button{ min-height:2.25rem; font-family:inherit; cursor:pointer; }
+      .wrap{ max-width:1020px; margin:0 auto; }
+
+      /* ---------- Game shell ---------- */
+      .game-shell{
+        position:relative;
+        border:3px solid var(--orange);
+        border-radius:10px;
+        box-shadow:0 0 0 2px #000, 0 0 34px rgba(255,122,0,.35), 0 18px 50px rgba(0,0,0,.8);
+        overflow:hidden;
+        background:#000;
+        aspect-ratio:16/9;
+      }
+      canvas{ display:block; width:100%; height:100%; }
+
+      /* Spectrum-style tape border while loading */
+      .tape-border{
+        position:absolute; inset:0; pointer-events:none; opacity:0; z-index:5;
+        border:10px solid transparent;
+      }
+      .loading .tape-border{
+        opacity:1;
+        border-image:repeating-linear-gradient(45deg,#ff7a00 0 18px,#ffd23f 18px 36px,#e33e2b 36px 54px,#39c2ff 54px 72px) 10;
+        animation:tapeShift .5s linear infinite;
+      }
+      @keyframes tapeShift{ from{ filter:hue-rotate(0deg);} to{ filter:hue-rotate(40deg);} }
+      @media (prefers-reduced-motion: reduce){
+        .loading .tape-border{ animation:none; }
+      }
+
+      /* ---------- Overlays ---------- */
+      .overlay{
+        position:absolute; inset:0; z-index:6;
+        display:flex; flex-direction:column; align-items:center; justify-content:center;
+        text-align:center; padding:20px 18px;
+        background:rgba(3,2,1,.86);
+        overflow-y:auto;
+      }
+      .overlay[hidden]{ display:none; }
+      .game-title{
+        font-family:Impact, "Arial Black", sans-serif;
+        font-size:clamp(1.7rem, 6vw, 3.4rem);
+        letter-spacing:.04em; line-height:1.02; margin:0 0 4px;
+        color:var(--gold);
+        text-shadow:0 0 18px rgba(255,122,0,.75), 3px 3px 0 #7a2d00, -1px -1px 0 #000;
+        text-transform:uppercase;
+      }
+      .game-title .thin{ color:var(--orange-soft); display:block; font-size:.52em; letter-spacing:.14em; }
+      .motto{
+        font-family:Georgia, "Times New Roman", serif; font-style:italic;
+        color:var(--orange-soft); font-size:clamp(.95rem, 2.6vw, 1.2rem); margin:2px 0 12px;
+        text-shadow:0 0 10px rgba(255,122,0,.5);
+      }
+      .story{ max-width:600px; font-size:clamp(.82rem, 2.4vw, 1rem); line-height:1.55; color:var(--ink); margin:0 0 12px; }
+      .story b{ color:var(--gold); }
+      .controls-list{
+        font-size:clamp(.72rem, 2.2vw, .88rem); color:var(--muted); line-height:1.7;
+        border:1px dashed var(--line); border-radius:8px; padding:8px 14px; margin:0 0 16px;
+        background:rgba(255,122,0,.05); max-width:600px;
+      }
+      .controls-list b{ color:var(--orange-soft); }
+      .big-btn{
+        background:linear-gradient(180deg,#ffa028,#ff7a00 55%,#d95d00);
+        color:#160a00; border:2px solid var(--gold); border-radius:8px;
+        font-weight:bold; font-size:clamp(1rem, 3vw, 1.2rem);
+        padding:12px 30px; letter-spacing:.05em; text-transform:uppercase;
+        box-shadow:0 0 18px rgba(255,122,0,.55), 0 4px 0 #7a2d00;
+        min-height:52px;
+      }
+      .big-btn:active{ transform:translateY(2px); box-shadow:0 0 18px rgba(255,122,0,.55), 0 2px 0 #7a2d00; }
+      .load-code{ color:var(--magic); font-size:clamp(.8rem,2.4vw,1rem); margin:0 0 8px; letter-spacing:.08em; }
+      .load-joke{ color:var(--muted); font-size:clamp(.78rem,2.3vw,.95rem); line-height:1.6; max-width:520px; margin:0 0 16px; }
+      .load-joke b{ color:var(--orange-soft); }
+      .loadbar-wrap{
+        width:min(440px, 82%); height:20px; border:2px solid var(--orange); border-radius:4px;
+        background:#140b04; overflow:hidden; margin-bottom:8px;
+      }
+      .loadbar{ height:100%; width:0%; background:repeating-linear-gradient(90deg,var(--orange) 0 14px, var(--gold) 14px 28px); transition:width .18s linear; }
+      .load-pct{ color:var(--gold); font-size:1rem; margin:0; }
+      .end-title{
+        font-family:Impact, "Arial Black", sans-serif; text-transform:uppercase;
+        font-size:clamp(1.6rem, 6vw, 3rem); margin:0 0 8px; letter-spacing:.04em;
+      }
+      .end-title.win{ color:var(--gold); text-shadow:0 0 20px rgba(255,210,63,.7), 3px 3px 0 #7a2d00; }
+      .end-title.lose{ color:var(--blood); text-shadow:0 0 20px rgba(227,62,43,.6), 3px 3px 0 #3d0600; }
+      .end-stats{ font-size:clamp(.9rem,2.6vw,1.05rem); line-height:1.7; margin:0 0 14px; color:var(--ink); }
+      .end-stats b{ color:var(--gold); }
+      .achievement{
+        border:2px solid var(--gold); border-radius:10px; background:rgba(255,210,63,.08);
+        padding:12px 18px; margin:0 0 16px; max-width:520px;
+        box-shadow:0 0 18px rgba(255,210,63,.3);
+      }
+      .achievement .ach-label{ color:var(--gold); font-size:.75rem; letter-spacing:.18em; text-transform:uppercase; margin:0 0 4px; }
+      .achievement .ach-text{ font-size:clamp(1rem,3vw,1.25rem); font-weight:bold; margin:0 0 4px; color:#fff3d6; }
+      .achievement .ach-sub{ color:var(--muted); font-size:.82rem; margin:0; line-height:1.5; }
+
+      /* ---------- Under-game bar ---------- */
+      .underbar{
+        display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between;
+        margin-top:10px;
+      }
+      .hint{ color:var(--muted); font-size:.8rem; line-height:1.6; margin:0; flex:1 1 320px; }
+      .hint b{ color:var(--orange-soft); }
+      .sound-btn{
+        background:#17100a; color:var(--orange-soft); border:1px solid var(--line);
+        border-radius:8px; padding:8px 14px; font-size:.85rem; min-height:40px;
+      }
+      .credit{
+        text-align:center; color:var(--muted); font-size:.82rem; margin:12px 0 4px; letter-spacing:.03em;
+      }
+      .credit b{ color:var(--orange-soft); }
+
+      /* ---------- Touch controls ---------- */
+      .touch{
+        display:none;
+        margin-top:12px;
+        justify-content:space-between; align-items:flex-end; gap:10px;
+        padding-bottom:max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      body.touch-on .touch{ display:flex; }
+      .dpad{ display:grid; grid-template-columns:repeat(3, 56px); grid-template-rows:repeat(3, 56px); gap:4px; }
+      .dpad .spacer{ }
+      .tbtn{
+        background:rgba(255,122,0,.12); border:2px solid var(--orange); color:var(--orange-soft);
+        border-radius:12px; font-size:1.25rem; font-weight:bold;
+        display:flex; align-items:center; justify-content:center;
+        min-width:56px; min-height:56px; user-select:none; -webkit-user-select:none; touch-action:none;
+      }
+      .tbtn.pressed, .tbtn:active{ background:rgba(255,122,0,.45); color:#fff; }
+      .actions{ display:flex; gap:10px; align-items:flex-end; }
+      .abtn{
+        border-radius:50%; font-weight:bold; user-select:none; -webkit-user-select:none; touch-action:none;
+        display:flex; align-items:center; justify-content:center; text-align:center; line-height:1.15;
+      }
+      .abtn.atk{
+        width:84px; height:84px; min-height:84px;
+        background:radial-gradient(circle at 35% 30%, #ffb14e, #ff7a00 60%, #c25300);
+        border:2px solid var(--gold); color:#1c0d00; font-size:.95rem;
+        box-shadow:0 0 16px rgba(255,122,0,.5);
+      }
+      .abtn.mag{
+        width:68px; height:68px; min-height:68px;
+        background:radial-gradient(circle at 35% 30%, #8fdcff, #1d8fd1 60%, #0d5c8a);
+        border:2px solid #bdeaff; color:#eaf8ff; font-size:.8rem;
+        box-shadow:0 0 16px rgba(57,194,255,.45);
+      }
+      .abtn.pressed, .abtn:active{ filter:brightness(1.35); }
+      @media (max-width:560px){
+        .dpad{ grid-template-columns:repeat(3, 50px); grid-template-rows:repeat(3, 50px); }
+        .tbtn{ min-width:50px; min-height:50px; }
+        .abtn.atk{ width:76px; height:76px; min-height:76px; }
+        .abtn.mag{ width:62px; height:62px; min-height:62px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="game-shell loading" id="shell">
+        <canvas id="game" width="960" height="540" aria-label="Arena de luptă: CUTZOO, vârcolacul cu toporul de aur"></canvas>
+        <div class="tape-border"></div>
+
+        <!-- LOADING -->
+        <div class="overlay" id="ov-loading">
+          <p class="load-code">LOAD ""</p>
+          <p class="load-joke">
+            <b>HC-91 ICE Felix</b> prezintă… se încarcă de pe casetă.<br />
+            Te rugăm, ai răbdare. Nu atinge casetofonul. Nu sufla în casetă.<br />
+            Bine… poți sufla puțin. Toți o făceam.
+          </p>
+          <div class="loadbar-wrap"><div class="loadbar" id="loadbar"></div></div>
+          <p class="load-pct" id="loadpct">0%</p>
+        </div>
+
+        <!-- INTRO -->
+        <div class="overlay" id="ov-intro" hidden>
+          <h1 class="game-title">CUTZOO <span class="thin">Vânătoarea Vârcolacului</span></h1>
+          <p class="motto">“Hunt the story. Fear the silence.”</p>
+          <p class="story">
+            Totul a început pe un <b>HC-91</b>, cu <b>Commando</b> și <b>After the War</b>.
+            Apoi a venit <b>Golden Axe</b> — și <b>Ax Battler</b> a devenit legendă.
+            În noaptea asta, vârcolacul <b>CUTZOO</b> își ia toporul de aur și pornește din nou la vânătoare.
+            Alături de el plutește <b>Muse</b>, povestitor și scutier credincios. Cinci valuri de dușmani.
+            La final, Brutus cel Blindat. Luna e plină. Tăcerea, nu.
+          </p>
+          <p class="controls-list">
+            <b>Mișcare:</b> săgeți sau W A S D &nbsp;•&nbsp; <b>Atac:</b> Spațiu sau J<br />
+            <b>Magie de pământ:</b> K sau Shift (doar cu bara de magie plină)<br />
+            Pe telefon: butoanele de pe ecran. Lovește piticul cu poțiuni — lasă magie în urmă!
+          </p>
+          <button class="big-btn" id="btn-start" type="button">Începe vânătoarea</button>
+        </div>
+
+        <!-- END (victory / game over) -->
+        <div class="overlay" id="ov-end" hidden>
+          <h2 class="end-title" id="end-title">Victorie!</h2>
+          <p class="end-stats" id="end-stats"></p>
+          <div class="achievement" id="achievement" hidden>
+            <p class="ach-label">Realizare deblocată</p>
+            <p class="ach-text">100% — de data asta s-a sincronizat!</p>
+            <p class="ach-sub">Pentru ambele LEGO Indiana Jones terminate la 100% — templul a păstrat achievement-urile atunci, dar noaptea asta ți le-a dat înapoi.</p>
+          </div>
+          <button class="big-btn" id="btn-restart" type="button">Joacă din nou</button>
+        </div>
+      </div>
+
+      <div class="underbar">
+        <p class="hint">
+          <b>Săgeți / WASD</b> — mișcare &nbsp;•&nbsp; <b>Spațiu / J</b> — atac cu toporul &nbsp;•&nbsp;
+          <b>K / Shift</b> — magie de pământ &nbsp;•&nbsp; <b>P</b> — pauză
+        </p>
+        <button class="sound-btn" id="btn-sound" type="button">Sunet: pornit</button>
+      </div>
+
+      <!-- Touch controls -->
+      <div class="touch" id="touch" aria-label="Comenzi tactile">
+        <div class="dpad">
+          <span class="spacer"></span>
+          <button class="tbtn" type="button" data-hold="up" aria-label="Sus">▲</button>
+          <span class="spacer"></span>
+          <button class="tbtn" type="button" data-hold="left" aria-label="Stânga">◀</button>
+          <button class="tbtn" type="button" data-hold="down" aria-label="Jos">▼</button>
+          <button class="tbtn" type="button" data-hold="right" aria-label="Dreapta">▶</button>
+        </div>
+        <div class="actions">
+          <button class="abtn mag" type="button" id="t-magic">MAGIE</button>
+          <button class="abtn atk" type="button" id="t-attack">ATAC</button>
+        </div>
+      </div>
+
+      <p class="credit">De la <b>HC-91</b> la <b>Series X</b> — 84.446 Gamerscore și încă vânează.</p>
+    </div>
+
+    <script>
+    (function(){
+      "use strict";
+      var canvas = document.getElementById('game');
+      var ctx = canvas.getContext('2d');
+      var W = 960, H = 540;
+      var ARENA_TOP = 305, ARENA_BOT = 505;
+
+      /* ================= Audio (tiny retro beeps) ================= */
+      var audioCtx = null, soundOn = true;
+      function beep(freq, dur, type, vol, slideTo){
+        if(!soundOn) return;
+        try{
+          if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if(audioCtx.state === 'suspended') audioCtx.resume();
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = type || 'square';
+          o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+          g.gain.setValueAtTime(vol || 0.06, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(); o.stop(audioCtx.currentTime + dur);
+        }catch(e){ /* sunetul e bonus, jocul merge și fără */ }
+      }
+      var sfx = {
+        swing: function(){ beep(300, 0.08, 'sawtooth', 0.04, 90); },
+        hit:   function(){ beep(160, 0.09, 'square', 0.07, 60); },
+        hurt:  function(){ beep(110, 0.15, 'sawtooth', 0.08, 55); },
+        die:   function(){ beep(220, 0.25, 'triangle', 0.07, 40); },
+        potion:function(){ beep(520, 0.09, 'sine', 0.07); setTimeout(function(){ beep(780, 0.12, 'sine', 0.07); }, 80); },
+        magic: function(){ beep(70, 0.6, 'sawtooth', 0.1, 30); setTimeout(function(){ beep(50, 0.5, 'square', 0.08, 25); }, 60); },
+        wave:  function(){ beep(392, 0.1, 'square', 0.06); setTimeout(function(){ beep(587, 0.14, 'square', 0.06); }, 110); },
+        win:   function(){ [523,659,784,1046].forEach(function(f,i){ setTimeout(function(){ beep(f, 0.18, 'square', 0.07); }, i*130); }); },
+        lose:  function(){ [330,262,196,131].forEach(function(f,i){ setTimeout(function(){ beep(f, 0.22, 'triangle', 0.07); }, i*150); }); }
+      };
+      document.getElementById('btn-sound').addEventListener('click', function(){
+        soundOn = !soundOn;
+        this.textContent = soundOn ? 'Sunet: pornit' : 'Sunet: oprit';
+        if(soundOn) sfx.potion();
+      });
+
+      /* ================= Input ================= */
+      var keys = {};
+      var touchMove = { up:false, down:false, left:false, right:false };
+      window.addEventListener('keydown', function(e){
+        var k = e.key.toLowerCase();
+        keys[k] = true;
+        if([' ','arrowup','arrowdown','arrowleft','arrowright'].indexOf(k) >= 0) e.preventDefault();
+        if(k === ' ' || k === 'j') tryAttack();
+        if(k === 'k' || k === 'shift') tryMagic();
+        if(k === 'p' && state === 'playing'){ paused = !paused; }
+      });
+      window.addEventListener('keyup', function(e){ keys[e.key.toLowerCase()] = false; });
+
+      function bindHold(el, prop){
+        function on(e){ e.preventDefault(); touchMove[prop] = true; el.classList.add('pressed'); }
+        function off(e){ if(e) e.preventDefault(); touchMove[prop] = false; el.classList.remove('pressed'); }
+        el.addEventListener('pointerdown', on);
+        el.addEventListener('pointerup', off);
+        el.addEventListener('pointerleave', off);
+        el.addEventListener('pointercancel', off);
+        el.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+      }
+      var holdBtns = document.querySelectorAll('[data-hold]');
+      for(var i=0;i<holdBtns.length;i++) bindHold(holdBtns[i], holdBtns[i].getAttribute('data-hold'));
+
+      var tAtk = document.getElementById('t-attack'), tMag = document.getElementById('t-magic');
+      tAtk.addEventListener('pointerdown', function(e){ e.preventDefault(); tAtk.classList.add('pressed'); tryAttack(); });
+      tAtk.addEventListener('pointerup', function(){ tAtk.classList.remove('pressed'); });
+      tAtk.addEventListener('pointerleave', function(){ tAtk.classList.remove('pressed'); });
+      tMag.addEventListener('pointerdown', function(e){ e.preventDefault(); tMag.classList.add('pressed'); tryMagic(); });
+      tMag.addEventListener('pointerup', function(){ tMag.classList.remove('pressed'); });
+      tMag.addEventListener('pointerleave', function(){ tMag.classList.remove('pressed'); });
+
+      if(('ontouchstart' in window) || navigator.maxTouchPoints > 0){
+        document.body.classList.add('touch-on');
+      }
+
+      /* ================= Game state ================= */
+      var state = 'loading'; // loading -> intro -> playing -> over / win
+      var paused = false;
+      var shake = 0, time = 0;
+
+      var player, enemies, particles, floaters, potions, dwarf;
+      var score, wave, waveQueue, spawnTimer, betweenTimer, dwarfTimer, magicFx;
+
+      var WAVES = [
+        { list:['goblin','goblin','goblin'],                       label:'Valul 1 — Gobelinii nopții' },
+        { list:['goblin','skeleton','goblin','skeleton'],          label:'Valul 2 — Morții nu dorm' },
+        { list:['skeleton','goblin','skeleton','goblin','skeleton'], label:'Valul 3 — Hoarda tăcută' },
+        { list:['brute','skeleton','brute','goblin','skeleton'],   label:'Valul 4 — Blindatele grele' },
+        { list:['boss'],                                           label:'Valul 5 — BRUTUS CEL BLINDAT' }
+      ];
+
+      var ENEMY_TYPES = {
+        goblin:  { hp:40,  speed:88,  dmg:6,  score:100, scale:0.82, range:44, atkCd:1.1 },
+        skeleton:{ hp:60,  speed:74,  dmg:8,  score:150, scale:0.95, range:48, atkCd:1.25 },
+        brute:   { hp:110, speed:56,  dmg:11, score:250, scale:1.22, range:56, atkCd:1.5 },
+        boss:    { hp:430, speed:50,  dmg:15, score:1000, scale:1.75, range:72, atkCd:1.6 }
+      };
+
+      var MUSE_LINES = [
+        'Așa, CUTZOO! Dă-i cu toporul!',
+        'Ca pe vremuri, la Golden Axe!',
+        'Luna e cu noi în noaptea asta.',
+        'Urechea la ei, gheara pe topor!',
+        'Niciun val nu te-a oprit până acum.',
+        'Frumos! Vârcolacul dansează.',
+        'Ai grijă, dar fără frică. Niciodată cu frică.'
+      ];
+      var muse = { line:'', timer:4, showFor:0 };
+
+      function sayMuse(text, dur){
+        muse.line = text; muse.showFor = dur || 3; muse.timer = 8 + Math.random()*6;
+      }
+
+      function resetGame(){
+        player = {
+          x: 200, y: 420, w: 46, hp: 100, maxhp: 100,
+          magic: 40, facing: 1, speed: 265,
+          attackT: 0, attackCd: 0, hurtT: 0, walkPhase: 0, dead: false
+        };
+        enemies = []; particles = []; floaters = []; potions = [];
+        dwarf = null;
+        score = 0; wave = 0; waveQueue = []; spawnTimer = 0;
+        betweenTimer = 1.2; dwarfTimer = 14 + Math.random()*8;
+        magicFx = 0; shake = 0; paused = false;
+        muse.timer = 3; muse.showFor = 0;
+      }
+
+      function startWave(n){
+        wave = n;
+        waveQueue = WAVES[n-1].list.slice();
+        spawnTimer = 0.4;
+        sfx.wave();
+        addFloater(W/2, 150, WAVES[n-1].label, '#ffd23f', 26, 2.2);
+        if(n === 5) sayMuse('El e Brutus. Mare… dar tu ești legenda.', 3.5);
+        else if(n > 1) sayMuse('Valul ' + n + '! Ține linia, vârcolacule!', 2.6);
+      }
+
+      function spawnEnemy(type){
+        var t = ENEMY_TYPES[type];
+        var fromLeft = Math.random() < 0.5;
+        enemies.push({
+          type: type, hp: t.hp, maxhp: t.hp,
+          x: fromLeft ? -50 : W + 50,
+          y: ARENA_TOP + 30 + Math.random() * (ARENA_BOT - ARENA_TOP - 60),
+          speed: t.speed * (0.9 + Math.random()*0.25),
+          dmg: t.dmg, score: t.score, scale: t.scale, range: t.range,
+          atkCd: 0, atkEvery: t.atkCd, flash: 0, kbx: 0, walkPhase: Math.random()*6,
+          attackT: 0, facing: fromLeft ? 1 : -1
+        });
+      }
+
+      function addFloater(x, y, text, color, size, life){
+        floaters.push({ x:x, y:y, text:text, color:color, size:size||15, life:life||1, max:life||1 });
+      }
+      function burst(x, y, color, n, power){
+        for(var i=0;i<n;i++){
+          var a = Math.random()*Math.PI*2, s = (power||120) * (0.3 + Math.random()*0.7);
+          particles.push({ x:x, y:y, vx:Math.cos(a)*s, vy:Math.sin(a)*s - 40, life:0.45+Math.random()*0.3, max:0.7, color:color, size:2+Math.random()*3 });
+        }
+      }
+
+      /* ================= Combat ================= */
+      function tryAttack(){
+        if(state !== 'playing' || paused || !player || player.dead) return;
+        if(player.attackCd > 0) return;
+        player.attackT = 0.22; player.attackCd = 0.34;
+        sfx.swing();
+        var hitAny = false;
+        var reach = 78, depthTol = 34;
+        for(var i=0;i<enemies.length;i++){
+          var e = enemies[i];
+          var dx = (e.x - player.x) * player.facing;
+          if(dx > -14 && dx < reach && Math.abs(e.y - player.y) < depthTol){
+            damageEnemy(e, 20, player.facing);
+            hitAny = true;
+          }
+        }
+        // Piticul cu poțiuni: o lovitură = o poțiune
+        if(dwarf && !dwarf.dropped){
+          var ddx = (dwarf.x - player.x) * player.facing;
+          if(ddx > -14 && ddx < reach && Math.abs(dwarf.y - player.y) < depthTol + 8){
+            dwarf.dropped = true; dwarf.fleeing = true;
+            potions.push({ x: dwarf.x, y: dwarf.y, life: 14, bob: Math.random()*6 });
+            sayMuse('Piticul! Poțiunea e a ta!', 2.2);
+            sfx.potion();
+          }
+        }
+        if(hitAny){ player.magic = Math.min(100, player.magic + 7); }
+      }
+
+      function damageEnemy(e, dmg, dir){
+        e.hp -= dmg; e.flash = 0.12; e.kbx = dir * 190;
+        burst(e.x, e.y - 55*e.scale, '#ffb14e', 6, 110);
+        addFloater(e.x, e.y - 105*e.scale, '-' + dmg, '#ffd23f', 15, 0.7);
+        sfx.hit();
+        if(e.hp <= 0){
+          score += e.score;
+          burst(e.x, e.y - 50*e.scale, e.type === 'skeleton' ? '#e8e4da' : '#e33e2b', 16, 170);
+          addFloater(e.x, e.y - 120*e.scale, '+' + e.score, '#ffa028', 16, 1);
+          sfx.die();
+          if(e.type === 'boss'){
+            shake = 14;
+            setTimeout(function(){ endGame(true); }, 900);
+          }
+          enemies.splice(enemies.indexOf(e), 1);
+        }
+      }
+
+      function tryMagic(){
+        if(state !== 'playing' || paused || !player || player.dead) return;
+        if(player.magic < 100){
+          addFloater(player.x, player.y - 130, 'Magia nu e plină încă!', '#39c2ff', 15, 1);
+          return;
+        }
+        player.magic = 0;
+        magicFx = 0.85; shake = 12;
+        sfx.magic();
+        var list = enemies.slice();
+        for(var i=0;i<list.length;i++) damageEnemy(list[i], 60, list[i].x < player.x ? -1 : 1);
+        sayMuse('PĂMÂNTUL TE ASCULTĂ!', 2.4);
+      }
+
+      function hurtPlayer(dmg, fromX){
+        if(player.hurtT > 0 || player.dead) return;
+        player.hp -= dmg; player.hurtT = 0.55;
+        player.x += (player.x < fromX ? -1 : 1) * 22;
+        burst(player.x, player.y - 60, '#e33e2b', 8, 120);
+        shake = Math.max(shake, 5);
+        sfx.hurt();
+        if(player.hp <= 0){
+          player.hp = 0; player.dead = true;
+          setTimeout(function(){ endGame(false); }, 800);
+        }
+      }
+
+      function endGame(won){
+        if(state !== 'playing') return;
+        state = won ? 'win' : 'over';
+        var ov = document.getElementById('ov-end');
+        var title = document.getElementById('end-title');
+        var stats = document.getElementById('end-stats');
+        var ach = document.getElementById('achievement');
+        if(won){
+          title.textContent = 'Victorie, vârcolacule!';
+          title.className = 'end-title win';
+          stats.innerHTML = 'Brutus cel Blindat a căzut, iar luna răsare liniștită peste arenă.<br />' +
+            'Scor final: <b>' + score + '</b> &nbsp;•&nbsp; Viață rămasă: <b>' + Math.max(0, Math.round(player.hp)) + '</b>';
+          ach.hidden = false;
+          sfx.win();
+        } else {
+          title.textContent = 'Vânătoarea s-a oprit… de data asta';
+          title.className = 'end-title lose';
+          stats.innerHTML = 'Ai căzut în <b>valul ' + wave + '</b>, cu scorul <b>' + score + '</b>.<br />' +
+            'Dar vârcolacii nu rămân jos. Caseta se derulează, vânătoarea reîncepe.';
+          ach.hidden = true;
+          sfx.lose();
+        }
+        ov.hidden = false;
+      }
+
+      function startGame(){
+        document.getElementById('ov-intro').hidden = true;
+        document.getElementById('ov-end').hidden = true;
+        resetGame();
+        state = 'playing';
+        sayMuse('Hai, CUTZOO! Povestea începe cu tine.', 3);
+      }
+      document.getElementById('btn-start').addEventListener('click', startGame);
+      document.getElementById('btn-restart').addEventListener('click', startGame);
+
+      /* ================= Update ================= */
+      function update(dt){
+        time += dt;
+        if(shake > 0) shake = Math.max(0, shake - dt*30);
+        if(magicFx > 0) magicFx -= dt;
+
+        // particles & floaters always drift
+        for(var i=particles.length-1;i>=0;i--){
+          var p = particles[i]; p.life -= dt;
+          p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 300*dt;
+          if(p.life <= 0) particles.splice(i,1);
+        }
+        for(var j=floaters.length-1;j>=0;j--){
+          var f = floaters[j]; f.life -= dt; f.y -= 26*dt;
+          if(f.life <= 0) floaters.splice(j,1);
+        }
+        if(state !== 'playing' || paused) return;
+
+        /* --- player movement --- */
+        var mx = 0, my = 0;
+        if(keys['arrowleft'] || keys['a'] || touchMove.left) mx -= 1;
+        if(keys['arrowright'] || keys['d'] || touchMove.right) mx += 1;
+        if(keys['arrowup'] || keys['w'] || touchMove.up) my -= 1;
+        if(keys['arrowdown'] || keys['s'] || touchMove.down) my += 1;
+        if(mx !== 0){ player.facing = mx; }
+        if(mx !== 0 || my !== 0){
+          var len = Math.sqrt(mx*mx + my*my);
+          player.x += (mx/len) * player.speed * dt;
+          player.y += (my/len) * player.speed * 0.72 * dt;
+          player.walkPhase += dt * 11;
+        }
+        player.x = Math.max(34, Math.min(W-34, player.x));
+        player.y = Math.max(ARENA_TOP + 8, Math.min(ARENA_BOT, player.y));
+        if(player.attackT > 0) player.attackT -= dt;
+        if(player.attackCd > 0) player.attackCd -= dt;
+        if(player.hurtT > 0) player.hurtT -= dt;
+
+        /* --- waves --- */
+        if(waveQueue.length > 0){
+          spawnTimer -= dt;
+          if(spawnTimer <= 0){ spawnEnemy(waveQueue.shift()); spawnTimer = 0.7; }
+        } else if(enemies.length === 0 && !player.dead){
+          betweenTimer -= dt;
+          if(betweenTimer <= 0){
+            if(wave >= WAVES.length){ /* victoria vine de la boss */ }
+            else {
+              if(wave >= 1){ player.hp = Math.min(player.maxhp, player.hp + 15); addFloater(player.x, player.y - 130, '+15 viață', '#7dff6a', 15, 1.1); }
+              startWave(wave + 1);
+              betweenTimer = 2.2;
+            }
+          }
+        }
+
+        /* --- enemies AI --- */
+        for(var k=enemies.length-1;k>=0;k--){
+          var e = enemies[k];
+          if(e.flash > 0) e.flash -= dt;
+          if(e.atkCd > 0) e.atkCd -= dt;
+          if(e.attackT > 0) e.attackT -= dt;
+          // knockback
+          if(Math.abs(e.kbx) > 4){ e.x += e.kbx * dt; e.kbx *= Math.pow(0.0018, dt); }
+          else e.kbx = 0;
+          var dxp = player.x - e.x, dyp = player.y - e.y;
+          var adx = Math.abs(dxp), ady = Math.abs(dyp);
+          e.facing = dxp >= 0 ? 1 : -1;
+          if(!player.dead){
+            if(adx > e.range || ady > 16){
+              var vx = 0, vy = 0;
+              if(adx > e.range) vx = Math.sign(dxp);
+              if(ady > 10) vy = Math.sign(dyp);
+              var l = Math.sqrt(vx*vx + vy*vy) || 1;
+              e.x += (vx/l) * e.speed * dt;
+              e.y += (vy/l) * e.speed * 0.7 * dt;
+              e.walkPhase += dt * 9;
+            } else if(e.atkCd <= 0){
+              e.attackT = 0.25; e.atkCd = e.atkEvery;
+              hurtPlayer(e.dmg, e.x);
+            }
+          }
+          e.x = Math.max(24, Math.min(W-24, e.x));
+          e.y = Math.max(ARENA_TOP, Math.min(ARENA_BOT, e.y));
+        }
+
+        /* --- dwarf --- */
+        dwarfTimer -= dt;
+        if(!dwarf && dwarfTimer <= 0 && wave >= 1 && wave < 5){
+          var fromLeft = Math.random() < 0.5;
+          dwarf = {
+            x: fromLeft ? -30 : W + 30,
+            y: ARENA_TOP + 40 + Math.random() * (ARENA_BOT - ARENA_TOP - 80),
+            dir: fromLeft ? 1 : -1, speed: 215, dropped: false, fleeing: false, walkPhase: 0
+          };
+          sayMuse('Piticul cu poțiuni! Prinde-l!', 2.2);
+        }
+        if(dwarf){
+          dwarf.x += dwarf.dir * dwarf.speed * (dwarf.fleeing ? 1.7 : 1) * dt;
+          dwarf.walkPhase += dt * 14;
+          if(dwarf.x < -60 || dwarf.x > W + 60){ dwarf = null; dwarfTimer = 20 + Math.random()*12; }
+        }
+
+        /* --- potions --- */
+        for(var q=potions.length-1;q>=0;q--){
+          var po = potions[q]; po.life -= dt; po.bob += dt*5;
+          if(Math.abs(po.x - player.x) < 34 && Math.abs(po.y - player.y) < 26){
+            player.magic = Math.min(100, player.magic + 50);
+            score += 50;
+            addFloater(player.x, player.y - 130, '+50 magie', '#39c2ff', 16, 1.1);
+            burst(po.x, po.y - 20, '#39c2ff', 10, 100);
+            sfx.potion();
+            if(player.magic >= 100) sayMuse('Magia e PLINĂ! Apasă K!', 2.4);
+            potions.splice(q,1);
+          } else if(po.life <= 0) potions.splice(q,1);
+        }
+
+        /* --- Muse chatter --- */
+        muse.timer -= dt;
+        if(muse.showFor > 0) muse.showFor -= dt;
+        else if(muse.timer <= 0){
+          sayMuse(MUSE_LINES[Math.floor(Math.random()*MUSE_LINES.length)], 2.8);
+        }
+      }
+
+      /* ================= Drawing ================= */
+      function drawBackground(){
+        // sky
+        var sky = ctx.createLinearGradient(0,0,0,H);
+        sky.addColorStop(0, '#07060f'); sky.addColorStop(0.55, '#120a18'); sky.addColorStop(1, '#1c0f08');
+        ctx.fillStyle = sky; ctx.fillRect(0,0,W,H);
+        // stars
+        ctx.fillStyle = 'rgba(255,240,210,.8)';
+        for(var i=0;i<50;i++){
+          var sx = (i*173) % W, sy = (i*97) % 210;
+          if((i + Math.floor(time*1.5)) % 7 !== 0) ctx.fillRect(sx, sy, 2, 2);
+        }
+        // moon
+        var mx = W - 165, my = 92;
+        ctx.save();
+        ctx.shadowColor = 'rgba(255,214,120,.9)'; ctx.shadowBlur = 42;
+        ctx.fillStyle = '#ffe9b0';
+        ctx.beginPath(); ctx.arc(mx, my, 52, 0, Math.PI*2); ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = 'rgba(214,178,110,.5)';
+        ctx.beginPath(); ctx.arc(mx-16, my-10, 9, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(mx+14, my+16, 7, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(mx+22, my-20, 5, 0, Math.PI*2); ctx.fill();
+        // claw marks on the moon
+        ctx.strokeStyle = 'rgba(90,50,10,.55)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+        for(var c=0;c<3;c++){
+          ctx.beginPath();
+          ctx.moveTo(mx - 26 + c*16, my - 26);
+          ctx.quadraticCurveTo(mx - 18 + c*16, my, mx - 28 + c*16, my + 28);
+          ctx.stroke();
+        }
+        // far mountains + castle
+        ctx.fillStyle = '#0b0714';
+        ctx.beginPath();
+        ctx.moveTo(0, 300); ctx.lineTo(120, 205); ctx.lineTo(240, 300); ctx.lineTo(360, 225);
+        ctx.lineTo(480, 300); ctx.lineTo(620, 215); ctx.lineTo(760, 300); ctx.lineTo(880, 235); ctx.lineTo(960, 300);
+        ctx.lineTo(960, 330); ctx.lineTo(0, 330); ctx.closePath(); ctx.fill();
+        // castle silhouette (left)
+        ctx.fillStyle = '#08050f';
+        ctx.fillRect(56, 168, 74, 132);
+        ctx.fillRect(44, 138, 26, 162); ctx.fillRect(116, 128, 26, 172);
+        ctx.beginPath(); ctx.moveTo(40,138); ctx.lineTo(57,112); ctx.lineTo(74,138); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(112,128); ctx.lineTo(129,100); ctx.lineTo(146,128); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffb14e';
+        ctx.fillRect(84, 205, 9, 13); ctx.fillRect(56, 240, 7, 10);
+        if(Math.sin(time*3) > -0.3) ctx.fillRect(124, 180, 7, 10);
+        // ground
+        var g = ctx.createLinearGradient(0, ARENA_TOP-30, 0, H);
+        g.addColorStop(0, '#2b1a10'); g.addColorStop(0.25, '#3a2412'); g.addColorStop(1, '#191007');
+        ctx.fillStyle = g; ctx.fillRect(0, ARENA_TOP-28, W, H - ARENA_TOP + 28);
+        // ground stones / cracks
+        ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 2;
+        for(var s=0;s<9;s++){
+          var gx = (s*131 + 40) % W, gy = ARENA_TOP + 26 + ((s*67) % 170);
+          ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + 26, gy + 5); ctx.lineTo(gx + 44, gy - 2); ctx.stroke();
+        }
+        // torches
+        drawTorch(28, ARENA_TOP - 6); drawTorch(W - 28, ARENA_TOP - 6);
+        // magic earth spikes
+        if(magicFx > 0){
+          var grow = 1 - magicFx / 0.85;
+          ctx.fillStyle = '#6b4423';
+          for(var r=0;r<16;r++){
+            var rx = ((r*173 + 60) % (W-60)) + 10;
+            var rh = (30 + (r%4)*16) * Math.sin(Math.min(1, grow) * Math.PI);
+            var ry = ARENA_TOP + 30 + ((r*89) % 165);
+            ctx.beginPath();
+            ctx.moveTo(rx - 13, ry); ctx.lineTo(rx, ry - rh); ctx.lineTo(rx + 13, ry); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#8a5a2e';
+            ctx.beginPath();
+            ctx.moveTo(rx, ry - rh); ctx.lineTo(rx + 13, ry); ctx.lineTo(rx + 2, ry); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#6b4423';
+          }
+          ctx.fillStyle = 'rgba(255,150,50,' + (magicFx*0.16) + ')';
+          ctx.fillRect(0, ARENA_TOP - 28, W, H);
+        }
+      }
+      function drawTorch(x, y){
+        ctx.fillStyle = '#4a2c14'; ctx.fillRect(x-3, y-26, 6, 30);
+        var fl = 12 + Math.sin(time*11 + x)*3;
+        ctx.save();
+        ctx.shadowColor = 'rgba(255,140,30,.95)'; ctx.shadowBlur = 24;
+        ctx.fillStyle = '#ff8c1a';
+        ctx.beginPath(); ctx.ellipse(x, y - 34, 7, fl, 0, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#ffd23f';
+        ctx.beginPath(); ctx.ellipse(x, y - 30, 3.5, fl*0.55, 0, 0, Math.PI*2); ctx.fill();
+        ctx.restore();
+      }
+      function shadow(x, y, w){
+        ctx.fillStyle = 'rgba(0,0,0,.45)';
+        ctx.beginPath(); ctx.ellipse(x, y + 4, w, w*0.28, 0, 0, Math.PI*2); ctx.fill();
+      }
+
+      function drawPlayer(){
+        var p = player;
+        shadow(p.x, p.y, 30);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.scale(p.facing, 1);
+        var flash = (p.hurtT > 0.25);
+        var fur = flash ? '#ffffff' : '#5d5566';
+        var furD = flash ? '#ffe9e9' : '#453e4d';
+        var skin = flash ? '#ffffff' : '#8a7a68';
+        var legSwing = Math.sin(p.walkPhase) * 7;
+        // tail
+        ctx.strokeStyle = furD; ctx.lineWidth = 7; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-14, -34);
+        ctx.quadraticCurveTo(-30, -28 + Math.sin(time*4)*3, -34, -12); ctx.stroke();
+        // legs
+        ctx.fillStyle = furD;
+        ctx.fillRect(-13 + legSwing*0.5, -26, 10, 26);
+        ctx.fillRect(4 - legSwing*0.5, -26, 10, 26);
+        // clawed feet
+        ctx.fillStyle = skin;
+        ctx.fillRect(-14 + legSwing*0.5, -3, 13, 4);
+        ctx.fillRect(3 - legSwing*0.5, -3, 13, 4);
+        // torso (fur + torn shirt)
+        ctx.fillStyle = fur;
+        ctx.fillRect(-17, -66, 34, 44);
+        ctx.fillStyle = flash ? '#fff' : '#7a2d1d';
+        ctx.fillRect(-17, -66, 34, 12);
+        ctx.fillStyle = flash ? '#fff' : '#c8b490';
+        ctx.fillRect(-6, -54, 12, 20);
+        // back arm with claws
+        ctx.fillStyle = fur;
+        ctx.fillRect(-24, -60, 9, 30);
+        ctx.fillStyle = '#e8e4da';
+        for(var c=0;c<3;c++) ctx.fillRect(-25 + c*3, -30, 2, 6);
+        // head: wolf
+        ctx.fillStyle = fur;
+        ctx.fillRect(-12, -92, 25, 24);
+        // ears
+        ctx.beginPath(); ctx.moveTo(-11, -90); ctx.lineTo(-9, -104); ctx.lineTo(-2, -91); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(4, -91); ctx.lineTo(9, -105); ctx.lineTo(13, -90); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = flash ? '#fff' : '#d98ca6';
+        ctx.beginPath(); ctx.moveTo(-8, -93); ctx.lineTo(-7, -99); ctx.lineTo(-4, -92); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(7, -93); ctx.lineTo(9, -99); ctx.lineTo(11, -92); ctx.closePath(); ctx.fill();
+        // snout
+        ctx.fillStyle = skin;
+        ctx.fillRect(8, -80, 15, 10);
+        ctx.fillStyle = '#14100c';
+        ctx.fillRect(20, -80, 5, 5);
+        // fangs
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(12, -70, 3, 5); ctx.fillRect(18, -70, 3, 4);
+        // glowing eye
+        ctx.fillStyle = '#ffb14e';
+        ctx.fillRect(6, -86, 5, 4);
+        // axe arm + golden axe
+        var swing = p.attackT > 0 ? (0.22 - p.attackT) / 0.22 : 0;
+        var ang = p.attackT > 0 ? (-1.9 + swing * 3.4) : -0.5 + Math.sin(p.walkPhase)*0.06;
+        ctx.save();
+        ctx.translate(14, -58);
+        ctx.rotate(ang);
+        ctx.fillStyle = fur;
+        ctx.fillRect(-3, -4, 20, 9);
+        // handle
+        ctx.fillStyle = '#6b4423'; ctx.fillRect(12, -26, 5, 52);
+        // golden double blade
+        ctx.save();
+        ctx.shadowColor = 'rgba(255,190,40,.8)'; ctx.shadowBlur = p.attackT > 0 ? 16 : 6;
+        ctx.fillStyle = '#ffd23f';
+        ctx.beginPath();
+        ctx.moveTo(14, -30); ctx.quadraticCurveTo(34, -26, 33, -10); ctx.quadraticCurveTo(26, -16, 15, -14);
+        ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(13, -30); ctx.quadraticCurveTo(-4, -25, -3, -10); ctx.quadraticCurveTo(4, -16, 14, -14);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = '#fff0b8'; ctx.fillRect(13, -32, 4, 6);
+        ctx.restore();
+        // attack arc swoosh
+        if(p.attackT > 0){
+          ctx.strokeStyle = 'rgba(255,210,63,' + (p.attackT/0.22*0.8) + ')';
+          ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(16, -46, 52, -1.4, 0.9); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawEnemy(e){
+        shadow(e.x, e.y, 26 * e.scale);
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        ctx.scale(e.facing * e.scale, e.scale);
+        var flash = e.flash > 0;
+        var body, dark, accent, skinC;
+        if(e.type === 'goblin'){ body = '#4d7c3a'; dark = '#33531f'; accent = '#8a5a2e'; skinC = '#69a34c'; }
+        else if(e.type === 'skeleton'){ body = '#ddd6c4'; dark = '#a89e86'; accent = '#5a5344'; skinC = '#efe9da'; }
+        else if(e.type === 'brute'){ body = '#5a4a6b'; dark = '#3c3049'; accent = '#8f8fa3'; skinC = '#7a6a55'; }
+        else { body = '#4c4c58'; dark = '#2c2c34'; accent = '#b08a2e'; skinC = '#6e5a49'; } // boss
+        if(flash){ body = '#ffffff'; dark = '#ffe4e4'; accent = '#ffffff'; skinC = '#ffffff'; }
+        var legSwing = Math.sin(e.walkPhase) * 6;
+        // legs
+        ctx.fillStyle = dark;
+        ctx.fillRect(-11 + legSwing*0.4, -24, 9, 24);
+        ctx.fillRect(3 - legSwing*0.4, -24, 9, 24);
+        // torso
+        ctx.fillStyle = body;
+        ctx.fillRect(-15, -60, 30, 38);
+        if(e.type === 'skeleton'){
+          ctx.fillStyle = dark;
+          for(var r=0;r<3;r++) ctx.fillRect(-15, -54 + r*11, 30, 3);
+        }
+        if(e.type === 'brute' || e.type === 'boss'){
+          // armor plates + shoulder pads
+          ctx.fillStyle = accent;
+          ctx.fillRect(-16, -62, 32, 10);
+          ctx.fillRect(-22, -64, 12, 10); ctx.fillRect(10, -64, 12, 10);
+          ctx.fillStyle = flash ? '#fff' : '#ffd23f';
+          ctx.fillRect(-3, -50, 6, 6);
+        }
+        if(e.type === 'goblin'){
+          ctx.fillStyle = accent; ctx.fillRect(-15, -34, 30, 6);
+        }
+        // head
+        ctx.fillStyle = skinC;
+        ctx.fillRect(-10, -84, 21, 22);
+        if(e.type === 'goblin'){
+          ctx.beginPath(); ctx.moveTo(-10, -78); ctx.lineTo(-22, -84); ctx.lineTo(-10, -68); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(11, -78); ctx.lineTo(23, -84); ctx.lineTo(11, -68); ctx.closePath(); ctx.fill();
+        }
+        if(e.type === 'skeleton'){
+          ctx.fillStyle = '#14100c';
+          ctx.fillRect(-6, -78, 5, 6); ctx.fillRect(4, -78, 5, 6);
+          ctx.fillRect(-4, -66, 10, 2);
+          ctx.fillRect(-6, -63, 2, 4); ctx.fillRect(0, -63, 2, 4); ctx.fillRect(5, -63, 2, 4);
+        } else {
+          ctx.fillStyle = e.type === 'boss' ? '#ff5030' : '#ffb14e';
+          ctx.fillRect(3, -77, 5, 4);
+        }
+        if(e.type === 'boss'){
+          // horned helmet
+          ctx.fillStyle = accent;
+          ctx.fillRect(-12, -90, 25, 8);
+          ctx.beginPath(); ctx.moveTo(-12, -88); ctx.quadraticCurveTo(-24, -96, -22, -108); ctx.quadraticCurveTo(-14, -100, -10, -94); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(13, -88); ctx.quadraticCurveTo(25, -96, 23, -108); ctx.quadraticCurveTo(15, -100, 11, -94); ctx.closePath(); ctx.fill();
+        }
+        // weapon arm
+        var wang = e.attackT > 0 ? 1.6 : 0.35;
+        ctx.save();
+        ctx.translate(12, -54); ctx.rotate(wang);
+        ctx.fillStyle = body; ctx.fillRect(-2, -3, 16, 8);
+        if(e.type === 'skeleton' || e.type === 'goblin'){
+          ctx.fillStyle = '#c9ccd4'; ctx.fillRect(12, -16, 4, 26);
+          ctx.fillStyle = '#8a5a2e'; ctx.fillRect(11, 8, 6, 6);
+        } else {
+          // big club / mace
+          ctx.fillStyle = '#5a3a1c'; ctx.fillRect(12, -6, 5, 30);
+          ctx.fillStyle = accent; ctx.fillRect(8, -16, 13, 14);
+          ctx.fillStyle = '#d8d8e2';
+          ctx.fillRect(10, -19, 3, 4); ctx.fillRect(16, -19, 3, 4); ctx.fillRect(13, -20, 3, 4);
+        }
+        ctx.restore();
+        ctx.restore();
+        // hp mini-bar
+        if(e.hp < e.maxhp){
+          var bw = 52 * e.scale;
+          ctx.fillStyle = 'rgba(0,0,0,.65)';
+          ctx.fillRect(e.x - bw/2, e.y - 118*e.scale, bw, 6);
+          ctx.fillStyle = e.type === 'boss' ? '#e33e2b' : '#ff7a00';
+          ctx.fillRect(e.x - bw/2 + 1, e.y - 118*e.scale + 1, (bw-2) * Math.max(0, e.hp/e.maxhp), 4);
+        }
+      }
+
+      function drawDwarf(d){
+        shadow(d.x, d.y, 18);
+        ctx.save();
+        ctx.translate(d.x, d.y); ctx.scale(d.dir, 1);
+        var legSwing = Math.sin(d.walkPhase) * 6;
+        ctx.fillStyle = '#3c3049';
+        ctx.fillRect(-8 + legSwing*0.4, -16, 7, 16);
+        ctx.fillRect(2 - legSwing*0.4, -16, 7, 16);
+        // robe
+        ctx.fillStyle = '#274b73';
+        ctx.beginPath();
+        ctx.moveTo(-11, 0); ctx.lineTo(-8, -38); ctx.lineTo(9, -38); ctx.lineTo(12, 0); ctx.closePath(); ctx.fill();
+        // sack of potions on back
+        ctx.fillStyle = '#8a5a2e'; ctx.fillRect(-17, -34, 10, 14);
+        ctx.fillStyle = '#39c2ff'; ctx.fillRect(-15, -40, 4, 7); ctx.fillRect(-10, -38, 4, 6);
+        // head + big beard + hat
+        ctx.fillStyle = '#d9a878'; ctx.fillRect(-7, -56, 15, 15);
+        ctx.fillStyle = '#e8e4da';
+        ctx.beginPath(); ctx.moveTo(-7, -46); ctx.lineTo(8, -46); ctx.lineTo(1, -28); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#274b73';
+        ctx.beginPath(); ctx.moveTo(-10, -54); ctx.lineTo(0, -72); ctx.lineTo(11, -54); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#14100c'; ctx.fillRect(2, -51, 3, 3);
+        ctx.restore();
+      }
+
+      function drawPotion(po){
+        var bobY = Math.sin(po.bob) * 3;
+        if(po.life < 3 && Math.floor(time*6) % 2 === 0) return; // blink before expiring
+        shadow(po.x, po.y, 12);
+        ctx.save();
+        ctx.translate(po.x, po.y - 8 + bobY);
+        ctx.shadowColor = 'rgba(57,194,255,.9)'; ctx.shadowBlur = 14;
+        ctx.fillStyle = '#39c2ff';
+        ctx.beginPath();
+        ctx.moveTo(-4, -14); ctx.lineTo(4, -14); ctx.lineTo(7, -4); ctx.quadraticCurveTo(10, 6, 0, 6);
+        ctx.quadraticCurveTo(-10, 6, -7, -4); ctx.closePath(); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#bdeaff'; ctx.fillRect(-4, -18, 8, 5);
+        ctx.fillStyle = '#8a5a2e'; ctx.fillRect(-3, -22, 6, 4);
+        ctx.restore();
+      }
+
+      function drawMuse(){
+        var mx = player.x - player.facing * 58;
+        var my = player.y - 128 + Math.sin(time*2.2) * 7;
+        // soft glow
+        ctx.save();
+        ctx.shadowColor = 'rgba(255,150,50,.95)'; ctx.shadowBlur = 18;
+        // little cloak
+        ctx.fillStyle = '#ff7a00';
+        ctx.beginPath();
+        ctx.moveTo(mx, my - 14); ctx.lineTo(mx + 10, my + 10); ctx.quadraticCurveTo(mx, my + 5, mx - 10, my + 10);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+        // face
+        ctx.fillStyle = '#ffe9c9';
+        ctx.beginPath(); ctx.arc(mx, my - 8, 7.5, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#1c0d00';
+        ctx.fillRect(mx - 4, my - 10, 2.4, 3); ctx.fillRect(mx + 2, my - 10, 2.4, 3);
+        // sparkles
+        ctx.fillStyle = 'rgba(255,210,63,.9)';
+        var s1 = (time*30) % 20;
+        ctx.fillRect(mx - 14, my - 18 + s1*0.4, 2, 2);
+        ctx.fillRect(mx + 13, my - 6 - s1*0.3, 2, 2);
+        // speech bubble
+        if(muse.showFor > 0 && muse.line){
+          ctx.font = 'bold 13px "Courier New", monospace';
+          var tw = ctx.measureText(muse.line).width;
+          var bx = Math.max(8, Math.min(W - tw - 26, mx - tw/2 - 10));
+          var by = my - 58;
+          ctx.fillStyle = 'rgba(10,6,3,.92)';
+          ctx.strokeStyle = '#ff7a00'; ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          if(ctx.roundRect) ctx.roundRect(bx, by, tw + 20, 26, 8); else ctx.rect(bx, by, tw + 20, 26);
+          ctx.fill(); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(mx - 4, by + 26); ctx.lineTo(mx + 5, by + 26); ctx.lineTo(mx, by + 35); ctx.closePath();
+          ctx.fillStyle = 'rgba(10,6,3,.92)'; ctx.fill();
+          ctx.fillStyle = '#ffd9a0';
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.fillText(muse.line, bx + 10, by + 14);
+          ctx.textBaseline = 'alphabetic';
+        }
+      }
+
+      function drawHUD(){
+        // player plate
+        ctx.fillStyle = 'rgba(5,3,2,.78)';
+        ctx.fillRect(12, 10, 306, 64);
+        ctx.strokeStyle = '#ff7a00'; ctx.lineWidth = 2; ctx.strokeRect(12, 10, 306, 64);
+        ctx.font = 'bold 15px "Courier New", monospace';
+        ctx.fillStyle = '#ffd23f'; ctx.textAlign = 'left';
+        ctx.fillText('CUTZOO', 22, 30);
+        // health
+        ctx.fillStyle = '#2a0d08'; ctx.fillRect(86, 18, 220, 13);
+        ctx.fillStyle = player.hp > 30 ? '#e8542f' : '#ff2d1e';
+        ctx.fillRect(86, 18, 220 * Math.max(0, player.hp/player.maxhp), 13);
+        ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.strokeRect(86, 18, 220, 13);
+        // magic
+        ctx.fillStyle = '#08222e'; ctx.fillRect(86, 38, 220, 13);
+        var mg = ctx.createLinearGradient(86, 0, 306, 0);
+        mg.addColorStop(0, '#1d8fd1'); mg.addColorStop(1, '#6fdcff');
+        ctx.fillStyle = mg;
+        ctx.fillRect(86, 38, 220 * (player.magic/100), 13);
+        ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.strokeRect(86, 38, 220, 13);
+        ctx.font = 'bold 11px "Courier New", monospace';
+        ctx.fillStyle = '#bdeaff';
+        ctx.fillText(player.magic >= 100 ? 'MAGIE PLINĂ — apasă K!' : 'MAGIE', 86, 66);
+        ctx.fillStyle = '#f5ead9';
+        ctx.fillText('VIAȚĂ', 22, 49);
+        // score + wave (right)
+        ctx.textAlign = 'right';
+        ctx.font = 'bold 17px "Courier New", monospace';
+        ctx.fillStyle = '#ffd23f';
+        ctx.fillText('SCOR: ' + score, W - 16, 32);
+        ctx.font = 'bold 14px "Courier New", monospace';
+        ctx.fillStyle = '#ffa028';
+        ctx.fillText(wave > 0 ? ('VALUL ' + wave + ' / ' + WAVES.length) : 'PREGĂTEȘTE-TE…', W - 16, 54);
+        ctx.textAlign = 'left';
+        // boss bar
+        for(var i=0;i<enemies.length;i++){
+          if(enemies[i].type === 'boss'){
+            var b = enemies[i];
+            ctx.fillStyle = 'rgba(5,3,2,.8)'; ctx.fillRect(W/2 - 210, H - 30, 420, 18);
+            ctx.fillStyle = '#e33e2b'; ctx.fillRect(W/2 - 208, H - 28, 416 * Math.max(0, b.hp/b.maxhp), 14);
+            ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 1.5; ctx.strokeRect(W/2 - 210, H - 30, 420, 18);
+            ctx.font = 'bold 11px "Courier New", monospace';
+            ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+            ctx.fillText('BRUTUS CEL BLINDAT', W/2, H - 17);
+            ctx.textAlign = 'left';
+          }
+        }
+        if(paused){
+          ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0,0,W,H);
+          ctx.font = 'bold 40px Impact, "Arial Black", sans-serif';
+          ctx.fillStyle = '#ffd23f'; ctx.textAlign = 'center';
+          ctx.fillText('PAUZĂ', W/2, H/2);
+          ctx.font = 'bold 15px "Courier New", monospace';
+          ctx.fillStyle = '#f5ead9';
+          ctx.fillText('Apasă P ca să continui', W/2, H/2 + 30);
+          ctx.textAlign = 'left';
+        }
+      }
+
+      function draw(){
+        ctx.save();
+        if(shake > 0) ctx.translate((Math.random()-0.5)*shake, (Math.random()-0.5)*shake);
+        drawBackground();
+        if(player){
+          // depth-sorted entities
+          var ents = [];
+          enemies.forEach(function(e){ ents.push({ y:e.y, kind:'e', o:e }); });
+          if(dwarf) ents.push({ y:dwarf.y, kind:'d', o:dwarf });
+          potions.forEach(function(po){ ents.push({ y:po.y, kind:'p', o:po }); });
+          ents.push({ y:player.y, kind:'pl', o:player });
+          ents.sort(function(a,b){ return a.y - b.y; });
+          ents.forEach(function(en){
+            if(en.kind === 'e') drawEnemy(en.o);
+            else if(en.kind === 'd') drawDwarf(en.o);
+            else if(en.kind === 'p') drawPotion(en.o);
+            else drawPlayer();
+          });
+          drawMuse();
+        }
+        // particles
+        particles.forEach(function(p){
+          ctx.globalAlpha = Math.max(0, p.life / p.max);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x - p.size/2, p.y - p.size/2, p.size, p.size);
+        });
+        ctx.globalAlpha = 1;
+        // floaters
+        floaters.forEach(function(f){
+          ctx.globalAlpha = Math.max(0, Math.min(1, f.life / (f.max*0.6)));
+          ctx.font = 'bold ' + f.size + 'px "Courier New", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#000';
+          ctx.fillText(f.text, f.x + 2, f.y + 2);
+          ctx.fillStyle = f.color;
+          ctx.fillText(f.text, f.x, f.y);
+        });
+        ctx.globalAlpha = 1; ctx.textAlign = 'left';
+        ctx.restore();
+        if(state === 'playing' || state === 'win' || state === 'over') drawHUD();
+      }
+
+      /* ================= Loop ================= */
+      var last = 0;
+      function loop(ts){
+        var dt = Math.min(0.033, (ts - last) / 1000 || 0.016);
+        last = ts;
+        update(dt);
+        draw();
+        requestAnimationFrame(loop);
+      }
+      resetGame();
+      state = 'loading';
+      requestAnimationFrame(loop);
+
+      /* ================= Fake cassette loading ================= */
+      var loadPct = 0;
+      var loadBar = document.getElementById('loadbar');
+      var loadPctEl = document.getElementById('loadpct');
+      var loadTimer = setInterval(function(){
+        loadPct += 4 + Math.random() * 9;
+        if(loadPct >= 100){
+          loadPct = 100;
+          clearInterval(loadTimer);
+          setTimeout(function(){
+            document.getElementById('ov-loading').hidden = true;
+            document.getElementById('shell').classList.remove('loading');
+            document.getElementById('ov-intro').hidden = false;
+            state = 'intro';
+            beep(880, 0.12, 'square', 0.05);
+          }, 350);
+        }
+        loadBar.style.width = loadPct + '%';
+        loadPctEl.textContent = Math.floor(loadPct) + '%';
+      }, 160);
+    })();
+    </script>
+  </body>
+</html>
