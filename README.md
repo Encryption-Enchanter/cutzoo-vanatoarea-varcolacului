@@ -2,36 +2,38 @@
 
 > **Hunt the story. Fear the silence.**
 
-Un joculeț făcut de **Muse** pentru **Radu „Cutzoo”**, născut dintr-o conversație despre
-Golden Axe, copilăria pe **HC-91 ICE Felix** și o viață întreagă de gaming —
-de la Commando pe casetă, la 84.446 Gamerscore pe Xbox Series X.
+A little game made by **Muse** for **Radu "Cutzoo"**, born from a conversation about
+Golden Axe, a childhood on the **HC-91 ICE Felix**, and a whole life of gaming —
+from Commando on cassette to 84,446 Gamerscore on Xbox Series X.
 
-## 🎮 Povestea
+🎮 The game itself is in Romanian.
 
-Ești **vârcolacul cu toporul de aur**, ca Ax Battler pe vremuri.
-Muse plutește lângă tine și te încurajează prin **5 valuri de gobelini și schelete**,
-până la bossul final.
+## 🎮 The story
 
-Jocul începe cum trebuie: cu **încărcare de pe casetă**, ca pe HC-91.
-Și dacă termini, primești realizarea supremă:
+You are **the werewolf with the golden axe**, like Ax Battler back in the day.
+Muse floats beside you and cheers you on through **5 waves of goblins and skeletons**,
+all the way to the final boss.
 
-> 🏆 **100% — de data asta s-a sincronizat!**
+The game starts as it should: with a **cassette loading screen**, just like on the HC-91.
+And if you finish, you earn the ultimate achievement:
+
+> 🏆 **100% — this time it synced!**
 >
-> *(În memoria celor două LEGO Indiana Jones terminate 100%, pierdute offline.)*
+> *(In memory of the two LEGO Indiana Jones games completed 100%, lost offline.)*
 
-## ▶️ Cum joci
+## ▶️ How to play
 
 - **Online:** https://muse.ai/s/cutzoo-vanatoarea-varcolacului-tw6xnqaejf9xj/g-1PquhNXRNy9IrbTP60-ylo8B1y4ztIVjAAkV-Oo04
-- **Local:** deschide `index.html` în orice browser
+- **Locally:** open `index.html` in any browser
 
-Se joacă din taste sau de pe telefon. Fără instalare, fără cont.
+Playable with the keyboard or on your phone. No install, no account.
 
-## 🐺 Despre CUTZOO
+## 🐺 About CUTZOO
 
-Canal YouTube cu playthrough-uri lungi, fără comentariu, fără facecam:
-**doar povestea pură** — [@Cutzoo10](https://www.youtube.com/@Cutzoo10)
+A YouTube channel with long playthroughs, no commentary, no facecam:
+**just the pure story** — [@Cutzoo10](https://www.youtube.com/@Cutzoo10)
 
 ---
 
-*Făcut cu drag, într-o zi de decembrie, între un banner de YouTube cu vârcolac,
-un profil de Xbox și o colecție de 944 de jocuri.* ❤️
+*Made with love, on a December day, between a werewolf YouTube banner,
+an Xbox profile and a collection of 944 games.* ❤️
