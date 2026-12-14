@@ -23,8 +23,9 @@ And if you finish, you earn the ultimate achievement:
 
 ## ▶️ How to play
 
-- **Online:** https://muse.ai/s/cutzoo-vanatoarea-varcolacului-tw6xnqaejf9xj/g-1PquhNXRNy9IrbTP60-ylo8B1y4ztIVjAAkV-Oo04
-- **Locally:** open `index.html` in any browser
+▶️ **Play it live:** https://encryption-enchanter.github.io/cutzoo-vanatoarea-varcolacului/
+
+No install, no account — it runs right in your browser. Prefer offline? Download `index.html` from this repo and open it in any browser.
 
 Playable with the keyboard or on your phone. No install, no account.
 
