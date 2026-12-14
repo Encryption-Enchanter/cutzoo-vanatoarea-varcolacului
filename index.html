@@ -217,8 +217,8 @@
             La final, Brutus cel Blindat. Luna e plină. Tăcerea, nu.
           </p>
           <p class="controls-list">
-            <b>Mișcare:</b> săgeți sau W A S D &nbsp;•&nbsp; <b>Atac:</b> Spațiu sau J<br />
-            <b>Magie de pământ:</b> K sau Shift (doar cu bara de magie plină)<br />
+            <b>Mișcare:</b> săgeți sau W A S D &nbsp;•&nbsp; <b>Atac:</b> Spațiu, J sau mouse 1 (click stânga)<br />
+            <b>Magie de pământ:</b> K, Shift sau mouse 2 (click dreapta, doar cu bara de magie plină)<br />
             Pe telefon: butoanele de pe ecran. Lovește piticul cu poțiuni — lasă magie în urmă!
           </p>
           <button class="big-btn" id="btn-start" type="button">Începe vânătoarea</button>
@@ -239,8 +239,8 @@
 
       <div class="underbar">
         <p class="hint">
-          <b>Săgeți / WASD</b> — mișcare &nbsp;•&nbsp; <b>Spațiu / J</b> — atac cu toporul &nbsp;•&nbsp;
-          <b>K / Shift</b> — magie de pământ &nbsp;•&nbsp; <b>P</b> — pauză
+          <b>Săgeți / WASD</b> — mișcare &nbsp;•&nbsp; <b>Spațiu / J / mouse 1</b> — atac cu toporul &nbsp;•&nbsp;
+          <b>K / Shift / mouse 2</b> — magie de pământ &nbsp;•&nbsp; <b>P</b> — pauză
         </p>
         <button class="sound-btn" id="btn-sound" type="button">Sunet: pornit</button>
       </div>
@@ -338,6 +338,21 @@
       tMag.addEventListener('pointerdown', function(e){ e.preventDefault(); tMag.classList.add('pressed'); tryMagic(); });
       tMag.addEventListener('pointerup', function(){ tMag.classList.remove('pressed'); });
       tMag.addEventListener('pointerleave', function(){ tMag.classList.remove('pressed'); });
+
+      // Mouse: 1 (stânga) = atac cu toporul, 2 (dreapta) = magie de pământ.
+      // Jocul nu are săritură (arenă 2.5D), deci Space rămâne atac.
+      var mouseAttackHeld = false;
+      var shellEl = document.getElementById('shell');
+      shellEl.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+      canvas.addEventListener('mousedown', function(e){
+        if(e.button === 0){ e.preventDefault(); mouseAttackHeld = true; tryAttack(); }
+        else if(e.button === 2){ e.preventDefault(); tryMagic(); }
+      });
+      window.addEventListener('mouseup', function(e){
+        if(e.button === 0) mouseAttackHeld = false;
+      });
+      canvas.addEventListener('mouseleave', function(){ mouseAttackHeld = false; });
+      window.addEventListener('blur', function(){ mouseAttackHeld = false; });
 
       if(('ontouchstart' in window) || navigator.maxTouchPoints > 0){
         document.body.classList.add('touch-on');
@@ -573,6 +588,7 @@
         player.y = Math.max(ARENA_TOP + 8, Math.min(ARENA_BOT, player.y));
         if(player.attackT > 0) player.attackT -= dt;
         if(player.attackCd > 0) player.attackCd -= dt;
+        if(mouseAttackHeld) tryAttack();
         if(player.hurtT > 0) player.hurtT -= dt;
 
         /* --- waves --- */

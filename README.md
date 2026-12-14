@@ -27,7 +27,12 @@ And if you finish, you earn the ultimate achievement:
 
 No install, no account — it runs right in your browser. Prefer offline? Download `index.html` from this repo and open it in any browser.
 
-Playable with the keyboard or on your phone. No install, no account.
+Playable with keyboard, mouse or on your phone. No install, no account.
+
+- Move: arrow keys or WASD
+- Axe attack: Space, J or mouse 1 (left click)
+- Earth magic: K, Shift or mouse 2 (right click, when the magic bar is full)
+- Pause: P
 
 ## 🐺 About CUTZOO
 
